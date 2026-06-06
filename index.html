@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>學校榮譽點數雲端系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4f46e5;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans min-h-screen">
+
+    <header class="bg-indigo-600 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fas fa-cloud text-2xl text-amber-300"></i>
+                <span class="text-xl font-bold tracking-wider">學校榮譽點數雲端管理系統</span>
+            </div>
+            <div class="bg-indigo-700 p-1 rounded-lg flex space-x-1">
+                <button id="btn-teacher" onclick="switchRole('teacher')" class="px-4 py-1.5 rounded-md font-medium text-sm transition-all bg-white text-indigo-700 shadow">
+                    <i class="fas fa-chalkboard-teacher mr-1"></i> 老師端操作
+                </button>
+                <button id="btn-student" onclick="switchRole('student')" class="px-4 py-1.5 rounded-md font-medium text-sm transition-all text-indigo-100 hover:text-white">
+                    <i class="fas fa-user-graduate mr-1"></i> 學生端檢視
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div id="loading-bar" class="bg-amber-500 text-white text-center text-xs py-1 hidden flex items-center justify-center space-x-2">
+        <div class="loader w-4 h-4 border-2 border-white border-t-transparent animate-spin rounded-full"></div>
+        <span>正在與學校雲端資料庫同步中，請稍候...</span>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        
+        <div id="view-teacher" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 lg:col-span-1">
+                    <div class="flex justify-between items-center mb-4 border-b pb-2">
+                        <h2 class="text-lg font-bold text-slate-800"><span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-sm mr-2">1</span>選擇學生</h2>
+                        <button onclick="toggleSelectAll()" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">全選 / 全不選</button>
+                    </div>
+                    <div id="student-checkboxes" class="space-y-2 max-h-[400px] overflow-y-auto pr-2">
+                        <p class="text-slate-400 text-sm text-center py-4">正在載入雲端學生名單...</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 lg:col-span-2 space-y-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 mb-4 border-b pb-2"><span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-sm mr-2">2</span>點擊原因直接登記</h2>
+                        
+                        <div class="mb-6">
+                            <h3 class="text-sm font-semibold text-emerald-600 mb-2"><i class="fas fa-plus-circle mr-1"></i> 榮譽加分項目</h3>
+                            <div id="plus-reasons" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                        </div>
+
+                        <div>
+                            <h3 class="text-sm font-semibold text-rose-600 mb-2"><i class="fas fa-minus-circle mr-1"></i> 常規扣分項目</h3>
+                            <div id="minus-reasons" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 text-xs text-slate-500 space-y-1">
+                        <p class="font-bold text-slate-700"><i class="fas fa-info-circle mr-1"></i> 雲端管理提示：</p>
+                        <p>1. 如果要新增或修改常規加扣分理由，老師可以直接在 Google 試算表的「加扣分原因」分頁中編輯，重新整理網頁後此處就會同步更新。</p>
+                        <p>2. 登記後資料會即時寫入雲端的「異動日誌」並直接修改學生的「目前點數」。</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center justify-between">
+                    <span class="flex items-center"><i class="fas fa-history mr-2 text-slate-500"></i> 班級雲端異動日誌</span>
+                    <button onclick="loadDataFromCloud()" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-3 py-1.5 rounded-lg transition-colors">
+                        <i class="fas fa-sync-alt mr-1"></i> 整理最新資料
+                    </button>
+                </h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-sm uppercase">
+                                <th class="p-3 rounded-l-lg">時間</th>
+                                <th class="p-3">學生</th>
+                                <th class="p-3">事由</th>
+                                <th class="p-3">點數變動</th>
+                                <th class="p-3 rounded-r-lg">登記人</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacher-logs-tbody" class="text-sm text-slate-700 divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-student" class="hidden max-w-2xl mx-auto space-y-6">
+            <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl flex items-center justify-between">
+                <span class="text-sm text-amber-800 font-medium"><i class="fas fa-user-circle mr-1"></i> 請選擇要檢視的學生姓名：</span>
+                <select id="student-viewer-select" onchange="renderStudentView()" class="bg-white border border-amber-300 text-slate-700 px-3 py-1.5 rounded-lg text-sm focus:outline-amber-500"></select>
+            </div>
+
+            <div class="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-6 text-white text-center shadow-xl relative overflow-hidden">
+                <div class="absolute -right-10 -bottom-10 text-white/10 text-9xl font-bold"><i class="fas fa-trophy"></i></div>
+                <h2 class="text-xl font-medium text-indigo-100 mb-1"><span id="stu-card-name">---</span> 的雲端榮譽存摺</h2>
+                <div class="text-6xl font-black my-4 tracking-tight"><span id="stu-card-points">0</span> <span class="text-2xl font-normal text-indigo-200">點</span></div>
+                <div class="inline-block bg-white/20 backdrop-blur-md px-4 py-1 rounded-full text-sm font-semibold tracking-wide">
+                    👑 當前稱號：<span id="stu-card-title">正在計算稱號...</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h3 class="text-md font-bold text-slate-800 mb-4 flex items-center justify-between">
+                    <span class="flex items-center"><i class="fas fa-receipt mr-2 text-indigo-500"></i> 我的點數異動明細 (唯讀)</span>
+                    <button onclick="loadDataFromCloud()" class="text-xs text-slate-400 hover:text-indigo-600">
+                        <i class="fas fa-redo"></i> 刷新明細
+                    </button>
+                </h3>
+                <div id="student-timeline" class="space-y-4 relative before:absolute before:inset-0 before:left-3.5 before:w-0.5 before:bg-slate-100"></div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // ================= ⚠️ 雲端設定 =================
+        const CLOUD_API_URL = "https://script.google.com/macros/s/AKfycbxsG2W65qOeEaJBB_ctLz4bK4oYt2Gw6LA0dj5yr0ZRq6r-9Qf1qvuWf2dlssS_IDoB/exec";
+
+        let students = [];
+        let reasons = [];
+        let logs = [];
+        let currentRole = 'teacher';
+
+        window.onload = function() {
+            loadDataFromCloud();
+        };
+
+        function showLoading(show) {
+            const bar = document.getElementById('loading-bar');
+            if (show) bar.classList.remove('hidden');
+            else bar.classList.add('hidden');
+        }
+
+        // 🔄 徹底擊碎 CORS 封鎖：改用動態 Script 標籤 (JSONP 技術) 讀取雲端資料
+        function loadDataFromCloud() {
+            if (!CLOUD_API_URL || CLOUD_API_URL.includes("這裡填入")) {
+                alert("錯誤：請先在程式碼中填入您部署的 Google 雲端 API 網址！");
+                return;
+            }
+            
+            showLoading(true);
+
+            // 建立一個獨一無二的隨機回呼函式名稱
+            const callbackName = 'jsonp_callback_' + Math.round(100000 * Math.random());
+            
+            // 定義全域回呼函式，讓 Google 執行並傳回資料
+            window[callbackName] = function(data) {
+                students = data.students || [];
+                reasons = data.reasons || [];
+                logs = data.logs || [];
+                
+                if (currentRole === 'teacher') {
+                    initTeacherView();
+                    renderTeacherLogs();
+                } else {
+                    initStudentViewDropdown();
+                    renderStudentView();
+                }
+                showLoading(false);
+                
+                // 執行完垃圾回收，把暫存的 script 標籤和全域函式砍掉
+                document.body.removeChild(script);
+                delete window[callbackName];
+            };
+
+            // 建立 script 標籤並射向 Google 雲端
+            const script = document.createElement('script');
+            script.src = `${CLOUD_API_URL}?action=getData&callback=${callbackName}`;
+            script.onerror = function() {
+                alert("連線學校雲端失敗！請確認試算表內容是否正確，且 GAS 權限開為「任何人」。");
+                showLoading(false);
+            };
+            document.body.appendChild(script);
+        }
+
+        function switchRole(role) {
+            currentRole = role;
+            const btnTeacher = document.getElementById('btn-teacher');
+            const btnStudent = document.getElementById('btn-student');
+            const viewTeacher = document.getElementById('view-teacher');
+            const viewStudent = document.getElementById('view-student');
+
+            if (role === 'teacher') {
+                btnTeacher.className = "px-4 py-1.5 rounded-md font-medium text-sm transition-all bg-white text-indigo-700 shadow";
+                btnStudent.className = "px-4 py-1.5 rounded-md font-medium text-sm transition-all text-indigo-100 hover:text-white";
+                viewTeacher.classList.remove('hidden');
+                viewStudent.classList.add('hidden');
+                initTeacherView();
+                renderTeacherLogs();
+            } else {
+                btnStudent.className = "px-4 py-1.5 rounded-md font-medium text-sm transition-all bg-white text-indigo-700 shadow";
+                btnTeacher.className = "px-4 py-1.5 rounded-md font-medium text-sm transition-all text-indigo-100 hover:text-white";
+                viewTeacher.classList.add('hidden');
+                viewStudent.classList.remove('hidden');
+                initStudentViewDropdown();
+                renderStudentView();
+            }
+        }
+
+        function initTeacherView() {
+            const container = document.getElementById('student-checkboxes');
+            container.innerHTML = '';
+            
+            if(students.length === 0) {
+                container.innerHTML = `<p class="text-slate-400 text-sm text-center py-4">雲端無學生資料，請確認試算表「學生名單」分頁是否填寫</p>`;
+                return;
+            }
+
+            students.forEach(s => {
+                container.innerHTML += `
+                    <label class="flex items-center space-x-3 p-2 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-slate-200">
+                        <input type="checkbox" value="${s.id}" data-name="${s.name}" class="student-item w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500">
+                        <span class="text-sm font-medium text-slate-700">${s.name}</span>
+                        <span class="text-xs bg-indigo-50 text-indigo-600 font-bold px-2 py-0.5 rounded-full ml-auto">${s.points} 點</span>
+                    </label>
+                `;
+            });
+
+            const plusContainer = document.getElementById('plus-reasons');
+            const minusContainer = document.getElementById('minus-reasons');
+            plusContainer.innerHTML = '';
+            minusContainer.innerHTML = '';
+
+            reasons.forEach(r => {
+                const btnHtml = `
+                    <button onclick="handleExecutePoints(${r.id})" class="text-left p-2.5 text-xs font-semibold rounded-lg border transition-all duration-150 ${
+                        r.type === 'plus' 
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 active:scale-95' 
+                        : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 active:scale-95'
+                    }">
+                        <div class="truncate text-sm">${r.text}</div>
+                        <div class="text-[11px] mt-0.5 ${r.type === 'plus' ? 'text-emerald-500' : 'text-rose-500'}">
+                            ${r.type === 'plus' ? '增加' : '扣除'} ${r.points} 點
+                        </div>
+                    </button>
+                `;
+                if (r.type === 'plus') plusContainer.innerHTML += btnHtml;
+                else minusContainer.innerHTML += btnHtml;
+            });
+        }
+
+        function toggleSelectAll() {
+            const checkboxes = document.querySelectorAll('.student-item');
+            const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+            checkboxes.forEach(cb => cb.checked = !allChecked);
+        }
+
+        // 🚀 寫入日誌：因為 POST 沒有被瀏覽器同源阻擋的問題（使用了 no-cors），故保留 fetch
+        async function handleExecutePoints(reasonId) {
+            const checkedBoxes = document.querySelectorAll('.student-item:checked');
+            if (checkedBoxes.length === 0) {
+                alert('請先在左側勾選要加扣分的學生！');
+                return;
+            }
+
+            const reason = reasons.find(r => r.id === reasonId);
+            if (!reason) return;
+
+            const now = new Date();
+            const timeStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            showLoading(true);
+            
+            try {
+                for (let cb of checkedBoxes) {
+                    const sId = Number(cb.value);
+                    const sName = cb.getAttribute('data-name');
+                    const changePoints = reason.type === 'plus' ? reason.points : -reason.points;
+
+                    const urlParams = new URLSearchParams({
+                        action: "addLog",
+                        id: Date.now() + Math.floor(Math.random() * 1000),
+                        timestamp: timeStr,
+                        studentId: sId,
+                        studentName: sName,
+                        reasonText: reason.text,
+                        points: changePoints,
+                        teacherName: "班導師"
+                    });
+
+                    // 使用 POST 配合表單 URL 編碼發送，完美兼容
+                    await fetch(CLOUD_API_URL, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                        body: urlParams.toString()
+                    });
+                }
+                
+                alert(`已經成功登記 ${checkedBoxes.length} 位學生的雲端紀錄！`);
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                loadDataFromCloud(); 
+                
+            } catch (error) {
+                console.error("雲端登記失敗:", error);
+                alert("傳送資料至雲端時出錯，請確認網路連線是否正常。");
+                showLoading(false);
+            }
+        }
+
+        function renderTeacherLogs() {
+            const tbody = document.getElementById('teacher-logs-tbody');
+            tbody.innerHTML = '';
+
+            if (logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">雲端尚無任何異動紀錄</td></tr>`;
+                return;
+            }
+
+            logs.forEach(log => {
+                tbody.innerHTML += `
+                    <tr class="border-b border-slate-100 hover:bg-slate-50">
+                        <td class="p-3 text-slate-500">${log.timestamp}</td>
+                        <td class="p-3 font-medium text-slate-800">${log.studentName}</td>
+                        <td class="p-3 text-slate-600">${log.reasonText}</td>
+                        <td class="p-3 font-bold ${log.points > 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${log.points > 0 ? '+' : ''}${log.points} 點
+                        </td>
+                        <td class="p-3 text-slate-500">${log.teacherName}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function initStudentViewDropdown() {
+            const select = document.getElementById('student-viewer-select');
+            const currentSelectedValue = select.value; 
+            
+            select.innerHTML = '';
+            students.forEach(s => {
+                select.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+            });
+
+            if (currentSelectedValue) select.value = currentSelectedValue;
+        }
+
+        function getTitle(points) {
+            if (points >= 25) return "👑 榮譽大滿貫碩士";
+            if (points >= 18) return "🌟 點數星光達人";
+            if (points >= 12) return "🛡️ 校園良好典範";
+            if (points >= 6)  return "🌱 積極成長新星";
+            return "🎒 點數世界新手";
+        }
+
+        function renderStudentView() {
+            const select = document.getElementById('student-viewer-select');
+            const targetStudentId = Number(select.value);
+            
+            if (!targetStudentId && students.length > 0) {
+                select.value = students[0].id;
+                renderStudentView();
+                return;
+            }
+
+            const student = students.find(s => s.id === targetStudentId);
+            if (!student) return;
+
+            document.getElementById('stu-card-name').innerText = student.name;
+            document.getElementById('stu-card-points').innerText = student.points;
+            document.getElementById('stu-card-title').innerText = getTitle(student.points);
+
+            const studentTimeline = document.getElementById('student-timeline');
+            studentTimeline.innerHTML = '';
+
+            const myLogs = logs.filter(l => Number(l.studentId) === targetStudentId);
+
+            if (myLogs.length === 0) {
+                studentTimeline.innerHTML = `<div class="text-center text-slate-400 py-6 text-sm">此學生尚無任何雲端點數異動明細</div>`;
+                return;
+            }
+
+            myLogs.forEach(log => {
+                studentTimeline.innerHTML += `
+                    <div class="relative pl-8 pb-1">
+                        <div class="absolute left-1.5 top-1.5 w-4 h-4 rounded-full border-2 border-white shadow-sm ${log.points > 0 ? 'bg-emerald-500' : 'bg-rose-500'}"></div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 flex justify-between items-center">
+                            <div>
+                                <p class="text-xs text-slate-400 font-medium">${log.timestamp}</p>
+                                <p class="text-sm font-bold text-slate-700 mt-0.5">${log.reasonText}</p>
+                                <p class="text-xs text-slate-400 mt-0.5">登記導師：${log.teacherName}</p>
+                            </div>
+                            <div class="text-lg font-black ${log.points > 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                                ${log.points > 0 ? '+' : ''}${log.points} 點
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
